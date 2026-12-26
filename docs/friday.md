@@ -9,7 +9,7 @@ big brain; FRIDAY is the small offline one that lives in the car.
 |---|---|---|
 | Wake word | openWakeWord, "hey Friday" | Trained on synthetic Piper clips. Claimed 15–20 models per Pi 3 core; not measured on our Pi 5. **Check its license and the training data license before publishing models.** |
 | Speech to text | Offline: Vosk for fixed commands, whisper.cpp for free-form (see Models) | Runs only after a wake, never continuously |
-| Brain | Small local model for car tasks (pages, settings, radar, battery, nav hand-off) | Harder questions go to JARVIS when the phone has signal |
+| Brain | Small local model for car tasks (pages, settings, radar, battery, nav hand-off) | Harder questions go to JARVIS when the Pi is online |
 | Voice | Piper voice, about 60 MB, CPU-only | Being trained separately; not installed |
 | Service | `friday` systemd unit, talks to glue over a JSON-lines socket like the other links | Glue decides when she may listen or speak |
 
@@ -65,7 +65,10 @@ Pi 5 also runs CarPlay video decode, the shell, and glue.
 - **Radar:** spoken alerts, a summary of what's nearby, hunting-mode guidance, "log that".
 - **Driving help:** notes, reminders, trip log, timers.
 - **Hand-off to JARVIS** for hard questions when there is signal.
-- **Not hers:** phone calls, texts and music (Siri / Assistant), and anything that controls how
+- **Web search and weather** (Open-Meteo, approximate location only), when the Pi is online.
+- **Offline Wikipedia** (below), so she can look things up with no signal.
+- **Not hers:** phone calls, texts and music. Those go to Siri or Google Assistant, whichever
+  the phone on the Carlinkit dongle uses. Also not hers: anything that controls how
   the car drives. She keeps no audio.
 
 ## Models
@@ -83,17 +86,48 @@ Numbers in her answers come from the car's data, never from the model. The train
 stays out of this repo.
 
 **Optional AI HAT+ 2 (Hailo-10H, 8 GB): only if the CPU test fails.** It frees CPU and RAM, but
-isn't expected to be much faster. It takes the PCIe connector planned for NVMe, may conflict
+isn't expected to be much faster. It takes the PCIe connector planned for NVMe (which the full
+offline Wikipedia needs), may conflict
 with DPI panel output (GPIO 0/1 are also the HAT ID pins), and adds heat. Check for model
 support before buying.
+
+## Online and offline
+
+- **Wi-Fi rule unchanged** (plan §3): the radio is off until Scan or a manual join, so a normal
+  drive is offline. JARVIS, web search and weather work only after a network is joined.
+- **JARVIS** is reached over Tailscale, which the image already installs. Sign in once with
+  `sudo tailscale up`; the Pi is an ordinary tailnet device, with no special ACL.
+- **When offline** she says so for JARVIS requests, and answers look-ups from Wikipedia.
+
+### Offline Wikipedia
+
+Kiwix ZIM files, searched locally with libzim. English sizes listed at download.kiwix.org in
+December 2026:
+
+| File | Size | Contents |
+|---|---|---|
+| `en_all_nopic` | 49 GB | **Proposed:** every article, full text, no pictures |
+| `en_top1m_nopic` | 22 GB | Top million articles, full text, no pictures |
+| `en_all_mini` | 13 GB | Every article, introduction only |
+| `en_all_maxi` | 119 GB | Everything with pictures |
+
+- **Storage:** the full-text file needs the NVMe SSD, 256 GB suggested. It doesn't fit beside
+  the system on the 64 GB microSD; use `en_all_mini` there. `/data` defaults to 2 GiB in
+  `setup-data.sh`, so pass a larger size when making it.
+- **Answers:** find the article, then read out its opening sentences, or have the local model
+  answer only from the passage found. She says it's from Wikipedia and how old the copy is.
+- **Order:** car data, then the web if online, then offline Wikipedia.
+- **Updates:** by hand at home; the file isn't in the image or this repo.
 
 ## Build order
 
 1. Wake word, about 10 fixed commands, and the Piper voice. No language model.
 2. Spoken radar alerts and car questions.
-3. The local model for loose phrasing, then the JARVIS hand-off.
+3. The local model for loose phrasing, then offline Wikipedia.
+4. When online: the JARVIS hand-off, web search and weather.
 
 ## Open
 - Final speech-to-text and local model, after measuring on the Pi.
-- How FRIDAY reaches JARVIS (phone hotspot, Tailscale) and what she does with no signal.
+- Offline search quality and speed on the Pi with the 49 GB file.
+- JARVIS API details: address, device sign-in, confirmations.
 - Licenses of every model before the repo ships any of them.

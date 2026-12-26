@@ -98,7 +98,8 @@ These depend on the panel interface ([plan §5](plan.md#5-video)). Don't buy the
 - **Powered USB hub** (required: the system has more USB devices than the Pi has ports)
 - USB-C data-only cable or adapter (VBUS cut) for the Pi → SYNC link
 - Enclosure, mounting hardware
-- Optional: M.2 HAT+ and NVMe SSD (128–256 GB)
+- Optional: M.2 HAT+ and NVMe SSD (128–256 GB; get 256 GB for FRIDAY's offline Wikipedia, see
+  [friday.md](friday.md))
 
 ---
 
