@@ -196,11 +196,14 @@ what is allowed.
   that opens the house always need a step-up.** JARVIS has no lock tool today, and Home
   Assistant offers only what the owner has exposed to it.
   - **On JARVIS's side now** (dry-tested there only, not tried from the car): "lights" from the
-    car always means the home's, through Home Assistant. Without a code, requests with words such
-    as lock, unlock, open, close, garage, gate, alarm, camera or security are dropped. The reply
-    says a code is needed first and carries `refused` {reason: "home: needs the owner code"}.
-  - **To settle:** whether TV requests through Home Assistant are blocked without a code, as the
-    table says, and whether any person's code opens the house or only the owner's.
+    car always means the home's, through Home Assistant. Without a code, home requests about
+    opening, locking, alarms, cameras, scenes, routines, TV or streaming are dropped by a word
+    list. The reply says a code is needed first, with the reason in `refused`.
+  - **Not decided:** whether opening the house needs the owner's code, or any person's whose own
+    permissions allow it. The second is the working assumption.
+  - **Not decided:** blocking by Home Assistant device type (locks, covers, alarms, cameras, with
+    scenes and scripts only from an allowed list). A word list can miss a phrasing, so this
+    should be in place before the car is paired. It's a change on the home side, not the Pi's.
 - **FRIDAY's own reminders and notes** (Features) stay on the Pi and aren't affected by these
   rules; only JARVIS's are.
 
@@ -234,6 +237,8 @@ December 2026:
 ## Open
 
 **Needs a decision**
+- Whose code opens the house, and blocking by Home Assistant device type (both under Access from
+  the car).
 - First-boot Tailscale sign-in, when the image is built.
 - JARVIS's own messaging feature for FRIDAY: deferred.
 
