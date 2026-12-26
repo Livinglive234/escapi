@@ -18,6 +18,8 @@ to change) and **open** (nobody has chosen yet).
 | Tailscale | Ordinary device with full tailnet access, no restricted ACL. No tag. Key expiry off for the Pi. The owner removes it if the Pi is ever gone |
 | Requests while offline | Anything that needs a connection is refused out loud and never queued, plain messages included |
 | Doors, garage, locks | Anything that opens the house needs a step-up (PIN or single-use code) |
+| Follow-ups | She keeps listening briefly after answering, without the wake word; stops at once for a call or Siri |
+| Steering wheel button | None. Wake word only |
 | Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access (relayed from the JARVIS side) |
 
 Everything else in this note is proposed unless it says otherwise.
@@ -27,7 +29,7 @@ Everything else in this note is proposed unless it says otherwise.
 | Piece | Choice | Notes |
 |---|---|---|
 | Wake word | openWakeWord, "hey Friday" | Trained on synthetic Piper clips. Claimed 15–20 models per Pi 3 core; not measured on our Pi 5. **Check its license and the training data license before publishing models.** |
-| Speech to text | Offline: Vosk for fixed commands, whisper.cpp for free-form (see Models) | Runs only after a wake, never continuously |
+| Speech to text | Offline: Vosk for fixed commands, whisper.cpp for free-form (see Models) | Runs only after a wake or in the short follow-up window, never continuously |
 | Brain | Small local model for car tasks (pages, settings, radar, battery, nav hand-off) | Harder questions go to JARVIS when the Pi is online |
 | Voice | Piper voice, about 60 MB, CPU-only | Being trained separately; not installed |
 | Service | `friday` systemd unit, talks to glue over a JSON-lines socket like the other links | Glue decides when she may listen or speak |
@@ -40,6 +42,8 @@ One USB mic serves FastCarPlay (Siri, calls). PipeWire can give both the same so
   During those, glue tells FRIDAY `mute`; the wake-word detector stops feeding audio.
 - Because she's muted for the whole call, the other party's voice can't wake her.
 - Proposal: FRIDAY never opens the mic exclusively; release is instant.
+- **Follow-ups (decided):** after she answers, she listens for a few seconds without the wake
+  word. A call or Siri closes that window at once. Its length is to be tuned in the car.
 
 ### 2. False wakes from car audio
 The mic hears the speakers: radio, music, CarPlay speech, nav prompts.
@@ -51,10 +55,8 @@ The mic hears the speakers: radio, music, CarPlay speech, nav prompts.
 - Measure false wakes per hour on real drives before deciding.
 
 ### 3. Voice button
-Now: short press = SYNC voice, hold = Siri/Assistant. Options for FRIDAY:
-- **Hands-free only (proposed to start).** No change to the button.
-- Add a combo (e.g. Seek+ + Voice) for "talk to FRIDAY" without the wake word, useful when the
-  cabin is loud. Seek− + Voice is already the display toggle.
+**Decided: none for FRIDAY.** She is hands-free only. The button keeps its two jobs: short press =
+SYNC voice, hold = Siri/Assistant.
 
 ### 4. Audio out and priority
 FRIDAY's speech goes through the same emulated-iPod path into SYNC.
@@ -227,10 +229,7 @@ December 2026:
 
 **Needs a decision**
 - First-boot Tailscale sign-in, when the image is built.
-- Voice button: hands-free only, or also a wheel combo.
 - JARVIS's own messaging feature for FRIDAY: deferred.
-- Follow-ups without the wake word (the Mac and iPhone versions keep the mic open after a
-  question). It would have to close at once for a call or Siri.
 
 **Needs a measurement on the Pi or in the car**
 - Speech-to-text and local model choice: speed, memory and CarPlay stutter.
