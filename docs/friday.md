@@ -195,6 +195,12 @@ what is allowed.
   token. JARVIS's side of this isn't finished. **Doors, garage, locks and anything else
   that opens the house always need a step-up.** JARVIS has no lock tool today, and Home
   Assistant offers only what the owner has exposed to it.
+  - **On JARVIS's side now** (dry-tested there only, not tried from the car): "lights" from the
+    car always means the home's, through Home Assistant. Without a code, requests with words such
+    as lock, unlock, open, close, garage, gate, alarm, camera or security are dropped. The reply
+    says a code is needed first and carries `refused` {reason: "home: needs the owner code"}.
+  - **To settle:** whether TV requests through Home Assistant are blocked without a code, as the
+    table says, and whether any person's code opens the house or only the owner's.
 - **FRIDAY's own reminders and notes** (Features) stay on the Pi and aren't affected by these
   rules; only JARVIS's are.
 
