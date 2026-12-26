@@ -11,11 +11,13 @@ to change) and **open** (nobody has chosen yet).
 | Topic | Decided |
 |---|---|
 | Wi-Fi | The existing rule stays: radio off until Scan or a manual join. No exception for a phone hotspot |
-| Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS |
+| Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS (JARVIS can't start calls or send texts) |
 | Web search, weather | Yes, when the Pi has internet |
 | Offline look-ups | A local copy of Wikipedia |
 | Home Assistant | Wanted from the car, through JARVIS (relayed from the JARVIS side) |
-| Tailscale | Ordinary device with full tailnet access, no restricted ACL. The owner removes it if the Pi is ever gone |
+| Tailscale | Ordinary device with full tailnet access, no restricted ACL. No tag. Key expiry off for the Pi. The owner removes it if the Pi is ever gone |
+| Requests while offline | Anything that needs a connection is refused out loud and never queued, plain messages included |
+| Doors, garage, locks | Anything that opens the house needs a step-up (PIN or single-use code) |
 | Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access (relayed from the JARVIS side) |
 
 Everything else in this note is proposed unless it says otherwise.
@@ -131,15 +133,16 @@ there's internet, and having internet doesn't mean JARVIS answers, so FRIDAY tra
   Nothing is checked while Wi-Fi is off.
 - She never turns Wi-Fi on by herself to reach something. "Scan for Wi-Fi" is a spoken Scan.
 - A JARVIS request made offline is refused out loud, not queued: a light turning on hours later
-  would be a surprise. Saving *messages* for later is open.
+  would be a surprise. The same goes for plain messages; offline messaging isn't planned.
 
 ### Tailscale
 
 - **Already in the image:** `pi/image/build-components.sh` installs it and enables `tailscaled`.
   Its state is on `/data`, so the sign-in survives reboots and the read-only root.
 - **Sign-in:** by hand, once, with `sudo tailscale up`. No key goes in the image or the repo.
-- **Suggested, not built:** first-boot sign-in from a one-time key file that is deleted after use.
-- **Open:** whether to turn off key expiry. With it on, the Pi needs signing in again now and then.
+- **Open until the image is built:** first-boot sign-in from a one-time key file, deleted after use.
+- **Key expiry off** for the Pi, set in the Tailscale admin console after it signs in, so it
+  doesn't get signed out. **No tag.**
 
 ### JARVIS API
 
@@ -187,8 +190,9 @@ of it; the Pi never decides what is allowed.
   shows whose access is active, with a button to end it.
 - **Refusals:** `refused` {reason} is read out plainly.
 - **Home Assistant:** through JARVIS, so its permissions apply and the Pi holds no Home Assistant
-  token. JARVIS's side of this isn't finished. Home control is likely to need a step-up, since
-  lights are denied without one.
+  token. JARVIS's side of this isn't finished. **Doors, garage, locks and anything else
+  that opens the house always need a step-up.** JARVIS has no lock tool today, and Home
+  Assistant offers only what the owner has exposed to it.
 - **FRIDAY's own reminders and notes** (Features) stay on the Pi and aren't affected by these
   rules; only JARVIS's are.
 
@@ -222,10 +226,9 @@ December 2026:
 ## Open
 
 **Needs a decision**
-- Whether any Home Assistant controls work without a step-up (the garage door, for example).
-- Tailscale key expiry, and whether first-boot sign-in is worth building.
+- First-boot Tailscale sign-in, when the image is built.
 - Voice button: hands-free only, or also a wheel combo.
-- Messages for JARVIS while offline: saved for later or refused.
+- JARVIS's own messaging feature for FRIDAY: deferred.
 - Follow-ups without the wake word (the Mac and iPhone versions keep the mic open after a
   question). It would have to close at once for a call or Siri.
 
