@@ -3,6 +3,22 @@
 Status: idea only. Nothing is built or tested on the Pi. JARVIS (the home assistant) stays the
 big brain; FRIDAY is the small offline one that lives in the car.
 
+Three labels are used here: **decided** (the owner chose it), **proposed** (a starting point, free
+to change) and **open** (nobody has chosen yet).
+
+## Decisions
+
+| Topic | Decided |
+|---|---|
+| Wi-Fi | The existing rule stays: radio off until Scan or a manual join. No exception for a phone hotspot |
+| Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS |
+| Web search, weather | Yes, when the Pi has internet |
+| Offline look-ups | A local copy of Wikipedia |
+| Tailscale | Ordinary device with full tailnet access, no restricted ACL. The owner removes it if the Pi is ever gone |
+| Access from the car | House-level by default; owner level only after a code (relayed from the JARVIS side) |
+
+Everything else in this note is proposed unless it says otherwise.
+
 ## Pieces
 
 | Piece | Choice | Notes |
@@ -87,8 +103,7 @@ stays out of this repo.
 
 **Optional AI HAT+ 2 (Hailo-10H, 8 GB): only if the CPU test fails.** It frees CPU and RAM, but
 isn't expected to be much faster. It takes the PCIe connector planned for NVMe (which the full
-offline Wikipedia needs), may conflict
-with DPI panel output (GPIO 0/1 are also the HAT ID pins), and adds heat. Check for model
+offline Wikipedia needs), may conflict with DPI panel output (GPIO 0/1 are also the HAT ID pins), and adds heat. Check for model
 support before buying.
 
 ## Online and offline
@@ -98,6 +113,32 @@ support before buying.
 - **JARVIS** is reached over Tailscale, which the image already installs. Sign in once with
   `sudo tailscale up`; the Pi is an ordinary tailnet device, with no special ACL.
 - **When offline** she says so for JARVIS requests, and answers look-ups from Wikipedia.
+
+### Offline first: three separate checks
+
+Everything in build steps 1–3 must work with no network at all. Being on Wi-Fi doesn't mean
+there's internet, and having internet doesn't mean JARVIS answers, so FRIDAY tracks each one:
+
+| Check | How (proposed) | If it fails |
+|---|---|---|
+| Network joined | glue's `wifi` state (no new probing, and never turns the radio on) | Everything below is off; no requests are tried |
+| Internet | A small HTTPS request with a short timeout; also catches hotel-style login pages | No web search or weather; use Wikipedia |
+| JARVIS | `GET /ping` over Tailscale, short timeout | "I can't reach JARVIS right now"; web search still works |
+
+- Internet and JARVIS don't depend on each other: either can be up while the other is down.
+- Check on joining, then about once a minute while joined, and again after a failed request.
+  Nothing is checked while Wi-Fi is off.
+- She never turns Wi-Fi on by herself to reach something. "Scan for Wi-Fi" is a spoken Scan.
+- A JARVIS request made offline is refused out loud, not queued: a light turning on hours later
+  would be a surprise. Saving *messages* for later is open.
+
+### Tailscale
+
+- **Already in the image:** `pi/image/build-components.sh` installs it and enables `tailscaled`.
+  Its state is on `/data`, so the sign-in survives reboots and the read-only root.
+- **Sign-in:** by hand, once, with `sudo tailscale up`. No key goes in the image or the repo.
+- **Suggested, not built:** first-boot sign-in from a one-time key file that is deleted after use.
+- **Open:** whether to turn off key expiry. With it on, the Pi needs signing in again now and then.
 
 ### JARVIS API
 
@@ -116,9 +157,23 @@ in this repo.
 - **Client info:** device "car", city-level location or none, online, hands busy.
 - **Confirmations:** for now plain text in `replies`, answered by the next `/chat` in the same
   session. `pending` {kind, prompt} is planned.
-- **Access:** house-level by default in the car; owner access only after a code is entered,
-  not spoken. The entry screen isn't designed; it should work only when parked.
 - **Long waits:** she says she's asking JARVIS, and a call, Siri or nav prompt still wins.
+
+### Access from the car
+
+Relayed from the JARVIS side, where the full design is still being written. JARVIS enforces all
+of it; the Pi never decides what is allowed.
+
+- **Car identity:** the Pi pairs as its own device, "car", with **house-level** access: anyone in
+  the car could be talking.
+- **Owner step-up:** a PIN or a single-use code unlocks owner-level actions. It's typed on the
+  screen, never spoken, because passengers would hear it. Proposed: only when parked, like the
+  desktop passcode, and never saved or logged on the Pi.
+- **Refusals:** `refused` {reason} is read out plainly.
+- **Home Assistant** control from the car is wanted. Proposed: through JARVIS, so its permissions
+  apply and the Pi holds no Home Assistant token.
+- **Open:** PIN, single-use code or both; how long owner access lasts and what ends it (ignition
+  off, a timeout); which actions are house-level; how Home Assistant is connected.
 
 ### Offline Wikipedia
 
@@ -148,7 +203,24 @@ December 2026:
 4. When online: the JARVIS hand-off, web search and weather.
 
 ## Open
-- Final speech-to-text and local model, after measuring on the Pi.
-- Offline search quality and speed on the Pi with the 49 GB file.
-- JARVIS: the owner-code screen, and `pending` confirmations once JARVIS sends them.
-- Licenses of every model before the repo ships any of them.
+
+**Needs a decision**
+- Owner step-up: PIN or code, how long it lasts, and what counts as house-level.
+- How Home Assistant is connected.
+- Tailscale key expiry, and whether first-boot sign-in is worth building.
+- Voice button: hands-free only, or also a wheel combo.
+- Messages for JARVIS while offline: saved for later or refused.
+- Follow-ups without the wake word (the Mac and iPhone versions keep the mic open after a
+  question). It would have to close at once for a call or Siri.
+
+**Needs a measurement on the Pi or in the car**
+- Speech-to-text and local model choice: speed, memory and CarPlay stutter.
+- False wakes per hour, and how well the mic hears through road noise.
+- The iPod audio path into SYNC, and the delay when FRIDAY has to switch the radio's source.
+- Offline search quality and speed with the 49 GB file.
+- Heat behind the dash.
+
+**Needs something else first**
+- `pending` confirmations, once JARVIS sends them.
+- The owner-code screen, once the access design is settled.
+- Licenses of every model, voice and training set before the repo ships any of them.

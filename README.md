@@ -86,6 +86,7 @@ The biggest unknowns, all listed with how to answer them in
 - [docs/hardware.md](docs/hardware.md): radio identification, harness and dongle notes
 - [docs/alternatives.md](docs/alternatives.md): options considered and set aside
 - [docs/future.md](docs/future.md): for later (rear camera, ham radio, wireless scanner)
+- [docs/friday.md](docs/friday.md): FRIDAY, a planned offline voice assistant (design only)
 - [docs/links.md](docs/links.md): references
 - [docs/service-manual/README.md](docs/service-manual/README.md): index of the local Ford
   workshop manual pages (content gitignored)
