@@ -14,7 +14,7 @@ to change) and **open** (nobody has chosen yet).
 | Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS |
 | Web search, weather | Yes, when the Pi has internet |
 | Offline look-ups | A local copy of Wikipedia |
-| Home Assistant | Wanted from the car, through JARVIS |
+| Home Assistant | Wanted from the car, through JARVIS (relayed from the JARVIS side) |
 | Tailscale | Ordinary device with full tailnet access, no restricted ACL. The owner removes it if the Pi is ever gone |
 | Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access (relayed from the JARVIS side) |
 
