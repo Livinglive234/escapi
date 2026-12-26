@@ -129,3 +129,4 @@ firmware where its own warnings always override and text times out without refre
 **Parts:** Seeed XIAO ESP32S3 (or Waveshare ESP32-S3-Zero) with an SN65HVD230 from the pack;
 1–2 junkyard clusters with the same part number; CH341A programmer with a SOIC clip
 (24Cxx/93Cxx), and the MCU's own programmer.
+- [docs/friday.md](docs/friday.md): FRIDAY, a planned offline in-car voice assistant (design note).
