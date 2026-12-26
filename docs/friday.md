@@ -99,6 +99,27 @@ support before buying.
   `sudo tailscale up`; the Pi is an ordinary tailnet device, with no special ACL.
 - **When offline** she says so for JARVIS requests, and answers look-ups from Wikipedia.
 
+### JARVIS API
+
+As described by the JARVIS side; not tried from here. The address is a setting on `/data`, never
+in this repo.
+
+- **Transport:** HTTPS inside the tailnet. `GET /ping` (no sign-in) is the health check.
+- **Pairing:** the owner makes a one-time code; `POST /pair` {code, device_name,
+  client: "friday"} returns a token, sent as `Authorization: Bearer`. Keep it on `/data`,
+  readable only by FRIDAY's service. The owner can revoke it at once.
+- **`POST /chat`:** {text (600 characters at most), session, request_id, client} →
+  {session, replies, done, busy, pending, refused}. No streaming; a turn can take up to 60 s.
+  `busy` means ask again with the same session and empty text.
+- **`request_id` on every request:** a retry after a dropped connection reuses the same id, so
+  an action never runs twice.
+- **Client info:** device "car", city-level location or none, online, hands busy.
+- **Confirmations:** for now plain text in `replies`, answered by the next `/chat` in the same
+  session. `pending` {kind, prompt} is planned.
+- **Access:** house-level by default in the car; owner access only after a code is entered,
+  not spoken. The entry screen isn't designed; it should work only when parked.
+- **Long waits:** she says she's asking JARVIS, and a call, Siri or nav prompt still wins.
+
 ### Offline Wikipedia
 
 Kiwix ZIM files, searched locally with libzim. English sizes listed at download.kiwix.org in
@@ -129,5 +150,5 @@ December 2026:
 ## Open
 - Final speech-to-text and local model, after measuring on the Pi.
 - Offline search quality and speed on the Pi with the 49 GB file.
-- JARVIS API details: address, device sign-in, confirmations.
+- JARVIS: the owner-code screen, and `pending` confirmations once JARVIS sends them.
 - Licenses of every model before the repo ships any of them.
