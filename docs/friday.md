@@ -14,8 +14,9 @@ to change) and **open** (nobody has chosen yet).
 | Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS |
 | Web search, weather | Yes, when the Pi has internet |
 | Offline look-ups | A local copy of Wikipedia |
+| Home Assistant | Wanted from the car, through JARVIS |
 | Tailscale | Ordinary device with full tailnet access, no restricted ACL. The owner removes it if the Pi is ever gone |
-| Access from the car | House-level by default; owner level only after a code (relayed from the JARVIS side) |
+| Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access (relayed from the JARVIS side) |
 
 Everything else in this note is proposed unless it says otherwise.
 
@@ -164,16 +165,32 @@ in this repo.
 Relayed from the JARVIS side, where the full design is still being written. JARVIS enforces all
 of it; the Pi never decides what is allowed.
 
-- **Car identity:** the Pi pairs as its own device, "car", with **house-level** access: anyone in
-  the car could be talking.
-- **Owner step-up:** a PIN or a single-use code unlocks owner-level actions. It's typed on the
-  screen, never spoken, because passengers would hear it. Proposed: only when parked, like the
-  desktop passcode, and never saved or logged on the Pi.
+- **Car identity:** the Pi pairs as its own device with its own "Car" contact, starting from
+  JARVIS's House rules, because anyone in the car could be talking.
+
+| Without a code | |
+|---|---|
+| Allowed | Weather, airport weather (METAR, ATIS), flight routes, web search |
+| Denied | Home lights, TV, the Vector robot, messages, calls to people, reminders, callbacks, memory recall, admin |
+
+- **Step-up:** any person JARVIS knows can unlock the car, not only the owner. The car then has
+  that person's own permissions: a family member gets their own calendar, the owner gets owner
+  access. Two ways:
+  - a **PIN** typed on a screen;
+  - a **single-use code** made in the FRIDAY iPhone app, good for about 2 minutes.
+- **Limits:** 15 minutes at most, or 5 minutes idle. Three wrong tries in 10 minutes lock the
+  device for 15 minutes. It also ends on "sign out all FRIDAY devices", when the Pi goes
+  offline, and on a restart.
+- **Never spoken,** in either direction: passengers would hear it.
+- **On the Pi (proposed):** typed on EscaPi's own screen, since the CarPlay picture belongs to
+  the phone. Only when parked, like the desktop passcode, and never saved or logged. The screen
+  shows whose access is active, with a button to end it.
 - **Refusals:** `refused` {reason} is read out plainly.
-- **Home Assistant** control from the car is wanted. Proposed: through JARVIS, so its permissions
-  apply and the Pi holds no Home Assistant token.
-- **Open:** PIN, single-use code or both; how long owner access lasts and what ends it (ignition
-  off, a timeout); which actions are house-level; how Home Assistant is connected.
+- **Home Assistant:** through JARVIS, so its permissions apply and the Pi holds no Home Assistant
+  token. JARVIS's side of this isn't finished. Home control is likely to need a step-up, since
+  lights are denied without one.
+- **FRIDAY's own reminders and notes** (Features) stay on the Pi and aren't affected by these
+  rules; only JARVIS's are.
 
 ### Offline Wikipedia
 
@@ -205,8 +222,7 @@ December 2026:
 ## Open
 
 **Needs a decision**
-- Owner step-up: PIN or code, how long it lasts, and what counts as house-level.
-- How Home Assistant is connected.
+- Whether any Home Assistant controls work without a step-up (the garage door, for example).
 - Tailscale key expiry, and whether first-boot sign-in is worth building.
 - Voice button: hands-free only, or also a wheel combo.
 - Messages for JARVIS while offline: saved for later or refused.
@@ -222,5 +238,6 @@ December 2026:
 
 **Needs something else first**
 - `pending` confirmations, once JARVIS sends them.
-- The owner-code screen, once the access design is settled.
+- The PIN and code screen, once JARVIS has the API for it.
+- Home Assistant control, once JARVIS's side is finished.
 - Licenses of every model, voice and training set before the repo ships any of them.
