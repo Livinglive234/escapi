@@ -13,14 +13,14 @@ to change) and **open** (nobody has chosen yet).
 | Wi-Fi | The existing rule stays: radio off until Scan or a manual join. No exception for a phone hotspot |
 | Calls, texts, music | Siri or Google Assistant, by the phone on the Carlinkit dongle. Never FRIDAY or JARVIS (JARVIS can't start calls or send texts) |
 | Web search, weather | Yes, when the Pi has internet |
-| Offline look-ups | A local copy of Wikipedia |
+| Offline look-ups | The full-text English Wikipedia (49 GB, no pictures) once there's storage for it; until then, the introductions-only copy if wanted |
 | Home Assistant | Wanted from the car, through JARVIS (relayed from the JARVIS side) |
 | Tailscale | Ordinary device with full tailnet access, no restricted ACL. No tag. Key expiry off for the Pi. The owner removes it if the Pi is ever gone |
 | Requests while offline | Anything that needs a connection is refused out loud and never queued, plain messages included |
 | Doors, garage, locks | Anything that opens the house needs a step-up (PIN or single-use code) |
 | Follow-ups | She keeps listening briefly after answering, without the wake word; stops at once for a call or Siri |
 | Steering wheel button | None. Wake word only |
-| Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access (relayed from the JARVIS side) |
+| Access from the car | Limited "Car" access by default; a person's PIN or single-use code raises it to that person's own access. Lists and limits below |
 
 Everything else in this note is proposed unless it says otherwise.
 
@@ -167,16 +167,16 @@ in this repo.
 
 ### Access from the car
 
-Relayed from the JARVIS side, where the full design is still being written. JARVIS enforces all
-of it; the Pi never decides what is allowed.
+**Decided:** the lists, the step-up and the limits. JARVIS enforces all of it; the Pi never decides
+what is allowed.
 
 - **Car identity:** the Pi pairs as its own device with its own "Car" contact, starting from
   JARVIS's House rules, because anyone in the car could be talking.
 
 | Without a code | |
 |---|---|
-| Allowed | Weather, airport weather (METAR, ATIS), flight routes, web search |
-| Denied | Home lights, TV, the Vector robot, messages, calls to people, reminders, callbacks, memory recall, admin |
+| Allowed | Home lights, weather, airport weather (METAR, ATIS), flight routes, web search |
+| Denied | TV, the Vector robot, messages, calls to people, reminders, callbacks, memory recall, admin |
 
 - **Step-up:** any person JARVIS knows can unlock the car, not only the owner. The car then has
   that person's own permissions: a family member gets their own calendar, the owner gets owner
@@ -188,7 +188,7 @@ of it; the Pi never decides what is allowed.
   offline, and on a restart.
 - **Never spoken,** in either direction: passengers would hear it.
 - **On the Pi (proposed):** typed on EscaPi's own screen, since the CarPlay picture belongs to
-  the phone. Only when parked, like the desktop passcode, and never saved or logged. The screen
+  the phone. Never saved or logged. The screen
   shows whose access is active, with a button to end it.
 - **Refusals:** `refused` {reason} is read out plainly.
 - **Home Assistant:** through JARVIS, so its permissions apply and the Pi holds no Home Assistant
@@ -205,7 +205,7 @@ December 2026:
 
 | File | Size | Contents |
 |---|---|---|
-| `en_all_nopic` | 49 GB | **Proposed:** every article, full text, no pictures |
+| `en_all_nopic` | 49 GB | **Chosen:** every article, full text, no pictures |
 | `en_top1m_nopic` | 22 GB | Top million articles, full text, no pictures |
 | `en_all_mini` | 13 GB | Every article, introduction only |
 | `en_all_maxi` | 119 GB | Everything with pictures |
