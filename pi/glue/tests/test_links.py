@@ -7,8 +7,108 @@ import unittest
 from glue import state
 from glue.links.fastcarplay import FastCarPlay, PhoneTracker
 from glue.links.ionode import IoNode, node_events
-from glue.links.shell import shell_events
+from glue.links.jsonlines import JsonLink, JsonServer, read_line
+from glue.links.shell import Shell, shell_events
 from glue.sources import SourceSelector
+
+
+GOOD = b'{"t":"ok"}\n'
+# each of these used to end the link (and glue with it), or could have
+BAD = (b'{"t":"boom"}\n', b"not json\n", b"\xff\xfe\n", b"[1]\n", b"\n", b"[" * 60000 + b"\n",
+       b'{"x":"' + b"a" * 200_000 + b'"}\n')
+
+
+class ReadLine(unittest.IsolatedAsyncioTestCase):
+    async def test_tail_of_a_long_line_is_not_a_line(self):
+        r = asyncio.StreamReader(limit=16)
+        for chunk in (b"x" * 40, b"y" * 40, b"tail\n", b"one\n", b"z" * 20 + b"\ntwo\n", b"end"):
+            r.feed_data(chunk)
+        r.feed_eof()
+        got = []
+        while line := await read_line(r, "t"):
+            got.append(line)
+        self.assertEqual(got, [b"one\n", b"two\n", b"end"])
+
+
+class BadInput(unittest.IsolatedAsyncioTestCase):
+    """A bad line or a handler that raises is logged; the same connection carries on."""
+
+    def on_line(self, msg):
+        self.got.append(msg)
+        if msg["t"] == "boom":
+            raise ValueError("boom")
+
+    async def check(self, write):
+        with self.assertLogs("glue.links", "WARNING"):
+            write(b"".join(b + GOOD for b in BAD))
+            for _ in range(100):
+                if self.got.count({"t": "ok"}) == len(BAD):
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(self.got.count({"t": "ok"}), len(BAD))
+
+    async def asyncSetUp(self):
+        self.got = []
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = os.path.join(self.dir.name, "s.sock")
+
+    async def test_link(self):
+        conns = []
+
+        async def client(r, w):
+            conns.append(w)
+        server = await asyncio.start_unix_server(client, self.path)
+        link = JsonLink("t", self.path, self.on_line)
+        task = asyncio.create_task(link.run())
+        while not conns:
+            await asyncio.sleep(0.01)
+        await self.check(conns[0].write)
+        self.assertEqual(len(conns), 1)               # never reconnected
+        self.assertFalse(task.done())
+        task.cancel()
+        conns[0].close()
+        server.close()
+
+    async def served(self, server):
+        task = asyncio.create_task(server.run())
+        while not os.path.exists(self.path):
+            await asyncio.sleep(0.01)
+        _, w = await asyncio.open_unix_connection(self.path)
+        await self.check(w.write)
+        w.close()
+        await asyncio.sleep(0.02)
+        task.cancel()
+
+    async def test_server(self):
+        await self.served(JsonServer("t", self.path, self.on_line))
+
+    async def test_shell(self):
+        shell = Shell(self.path, lambda ev: None, lambda: 0.0, lambda: None, lambda m: None)
+        shell._on_line = self.on_line
+        await self.served(shell)
+
+    async def test_shell_never_logs_a_passcode(self):
+        shell = Shell(self.path, lambda ev: None, lambda: 0.0, lambda: None, lambda m: None)
+        task = asyncio.create_task(shell.run())
+
+        def boom(msg):
+            raise ValueError("boom")
+        shell.on_desktop = boom
+        while not os.path.exists(self.path):
+            await asyncio.sleep(0.01)
+        _, w = await asyncio.open_unix_connection(self.path)
+        with self.assertLogs("glue.links", "WARNING") as logs:
+            w.write(b'{"t":"desktop","code":"86421357"}\n{"t":"desktop","code":"86421357"\n')
+            for _ in range(100):
+                if len(logs.output) == 2:
+                    break
+                await asyncio.sleep(0.02)
+        self.assertEqual(len(logs.output), 2)
+        self.assertNotIn("86421357", "".join(logs.output))
+        w.close()
+        await asyncio.sleep(0.02)
+        task.cancel()
 
 
 class FastCarPlayEvents(unittest.TestCase):

@@ -23,6 +23,7 @@ import os
 from typing import Callable, Optional
 
 from .. import state
+from .jsonlines import parse_line, read_line
 
 log = logging.getLogger(__name__)
 
@@ -82,12 +83,14 @@ class Shell:
         for msg in self.last.values():
             self._write(msg)
         try:
-            while line := await reader.readline():
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
+            while line := await read_line(reader, "shell"):
+                msg = parse_line(line, "shell", show=False)
+                if msg is None:
                     continue
-                self._on_line(msg)
+                try:
+                    self._on_line(msg)
+                except Exception:       # only the type: a desktop message holds the passcode
+                    log.exception("shell: can't handle a %.40r message", msg.get("t"))
         except OSError:
             pass
         finally:

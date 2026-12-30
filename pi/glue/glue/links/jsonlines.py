@@ -16,15 +16,53 @@ log = logging.getLogger(__name__)
 OnLine = Callable[[dict], Awaitable[None] | None]
 
 
+async def read_line(reader: asyncio.StreamReader, name: str) -> bytes:
+    """The next line, b"" at the end. A line over the reader's limit (64 KiB) is dropped whole:
+    its tail must not be read as a line of its own."""
+    dropping = False
+    while True:
+        try:
+            line = await reader.readuntil(b"\n")
+        except asyncio.IncompleteReadError as e:
+            return b"" if dropping else e.partial
+        except asyncio.LimitOverrunError as e:
+            if not dropping:
+                log.warning("%s: line too long, dropped", name)
+            dropping = True
+            await reader.readexactly(e.consumed)
+            continue
+        if not dropping:
+            return line
+        dropping = False
+
+
+def parse_line(line: bytes, name: str, show: bool = True) -> Optional[dict]:
+    """A line -> its JSON object, or None (blank, not JSON, not an object). `show=False` keeps
+    the text of a bad line out of the log."""
+    line = line.strip()
+    if not line:
+        return None
+    try:
+        obj = json.loads(line)
+    except (ValueError, RecursionError):        # not JSON, not UTF-8, or nested absurdly deep
+        log.warning("%s: bad line %r", name, line[:120] if show else "(not shown)")
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 async def open_path(path: str) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
     """Open a Unix socket, or a serial device (raw mode; USB CDC ignores the baud rate)."""
     if stat.S_ISSOCK(os.stat(path).st_mode):
         return await asyncio.open_unix_connection(path)
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    tty.setraw(fd)
-    attrs = termios.tcgetattr(fd)
-    attrs[2] |= termios.CLOCAL | termios.CREAD
-    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    try:
+        tty.setraw(fd)
+        attrs = termios.tcgetattr(fd)
+        attrs[2] |= termios.CLOCAL | termios.CREAD
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    except termios.error as e:                        # unplugged just now; not an OSError itself
+        os.close(fd)
+        raise OSError(f"{path}: {e}") from e
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader()
     rfile = os.fdopen(fd, "rb", buffering=0)          # closed with the read transport
@@ -71,19 +109,16 @@ class JsonLink:
             if self.on_up:
                 self.on_up()
             try:
-                while line := await reader.readline():
-                    line = line.strip()
-                    if not line:
+                while line := await read_line(reader, self.name):
+                    obj = parse_line(line, self.name)
+                    if obj is None:
                         continue
                     try:
-                        obj = json.loads(line)
-                    except json.JSONDecodeError:
-                        log.warning("%s: bad line %r", self.name, line[:120])
-                        continue
-                    if isinstance(obj, dict):
                         r = self.on_line(obj)
                         if asyncio.iscoroutine(r):
                             await r
+                    except Exception:           # one bad message mustn't end the link, or glue
+                        log.exception("%s: can't handle %.200r", self.name, obj)
             except (OSError, asyncio.IncompleteReadError) as e:
                 log.info("%s: %s", self.name, e)
             finally:
@@ -136,13 +171,14 @@ class JsonServer:
         if self.on_connect:
             self.on_connect()
         try:
-            while line := await reader.readline():
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
+            while line := await read_line(reader, self.name):
+                msg = parse_line(line, self.name)
+                if msg is None:
                     continue
-                if isinstance(msg, dict):
+                try:
                     self.on_line(msg)
+                except Exception:
+                    log.exception("%s: can't handle %.200r", self.name, msg)
         except OSError:
             pass
         finally:
