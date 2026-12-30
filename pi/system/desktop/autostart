@@ -30,12 +30,13 @@ export GTK_THEME=Breeze-Dark            # GTK apps (Firefox's dialogs) to match
 export SSH_ASKPASS=/usr/bin/ksshaskpass SSH_ASKPASS_REQUIRE=prefer
 # ssh-add from a terminal needs an agent. In the foreground (-D) and stopped when the desktop's
 # Wayland socket goes: autostart programs are outside the process group glue cleans up after.
+# A key added to it is forgotten after an hour (-t; `ssh-add -t` can set another time).
 mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
 # the same path as in the environment file (/data/desktop/.ssh/agent.sock), so every program sees it
 export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
 rm -f "$SSH_AUTH_SOCK"
 (
-    ssh-agent -D -a "$SSH_AUTH_SOCK" >/dev/null 2>&1 &
+    ssh-agent -D -t 3600 -a "$SSH_AUTH_SOCK" >/dev/null 2>&1 &
     agent=$!
     # glue's clean-up signals this subshell first: pass it on (ssh-agent is setgid, so neither
     # the process group nor the ESCAPI_DESKTOP marker, unreadable in its /proc, reach it)
