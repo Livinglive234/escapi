@@ -253,6 +253,7 @@ Rectangle {
                             anchors.leftMargin: 6; anchors.rightMargin: 6
                             spacing: 6
                             Text { Layout.fillWidth: true; elide: Text.ElideRight
+                                   textFormat: Text.PlainText
                                    text: modelData.text + (modelData.name ? " · " + modelData.name : "") + "  " + modelData.mac
                                    color: Theme.text; font.family: Theme.font; font.pixelSize: 12 }
                             FordButton { text: "Restore"; implicitWidth: 80; implicitHeight: 26
@@ -271,9 +272,11 @@ Rectangle {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
                         spacing: 2
                         readonly property var d: page.pickedDev || ({})
-                        Text { text: page.pickedDev ? page.who(detail.d) : ""; color: Theme.text; width: parent.width
+                        Text { textFormat: Text.PlainText
+                               text: page.pickedDev ? page.who(detail.d) : ""; color: Theme.text; width: parent.width
                                elide: Text.ElideRight; font.family: Theme.font; font.pixelSize: 16; font.bold: true }
-                        Text { text: page.pickedDev ? page.kindName(detail.d.kind) + (detail.d.name ? " · " + detail.d.name : "")
+                        Text { textFormat: Text.PlainText
+                               text: page.pickedDev ? page.kindName(detail.d.kind) + (detail.d.name ? " · " + detail.d.name : "")
                                      + (detail.d.ch ? " · ch " + detail.d.ch : "") : ""
                                color: Theme.textDim; width: parent.width; elide: Text.ElideRight
                                font.family: Theme.font; font.pixelSize: 13 }
@@ -341,6 +344,7 @@ Rectangle {
                     }
                     Text {
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: page.lockedDev ? page.who(page.lockedDev) + "  "
                               + (typeof page.lockedDev.dir_rssi === "number" ? page.lockedDev.dir_rssi : page.lockedDev.rssi) + " dBm"
                               : ""
@@ -377,6 +381,7 @@ Rectangle {
                             Rectangle { width: 8; height: 8; radius: 4
                                         color: page.watched(modelData) ? "#ff4d4d" : modelData.category === "car" ? "#c08cff" : modelData.kind === "ble" ? "#4fb3ff" : "#4cd964" }
                             Text { Layout.fillWidth: true; elide: Text.ElideRight
+                                   textFormat: Text.PlainText
                                    text: page.who(modelData) + (modelData.name ? " · " + modelData.name : "")
                                    color: page.watched(modelData) ? "#ff8080" : modelData.category === "car" ? "#d8b8ff" : Theme.text
                                    font.family: Theme.font; font.pixelSize: 13; font.bold: modelData.category === "watch" }

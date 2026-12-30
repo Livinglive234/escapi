@@ -31,6 +31,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: w.error ? w.error
                   : w.ip ? "Connected · " + w.ip
                   : !w.radio ? (w.scanned_ago !== null && w.scanned_ago !== undefined
@@ -80,7 +81,8 @@ Rectangle {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
-                            Text { text: modelData.ssid
+                            Text { textFormat: Text.PlainText
+                                   text: modelData.ssid
                                    color: Theme.text; elide: Text.ElideRight; Layout.maximumWidth: parent.width - 24
                                    font.family: Theme.font; font.pixelSize: Theme.fontSize }
                             Item {                          // a padlock, drawn (no emoji font on the Pi)

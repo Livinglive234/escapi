@@ -65,7 +65,8 @@ Rectangle {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Text { text: modelData.name; color: Theme.text
+                        Text { textFormat: Text.PlainText
+                               text: modelData.name; color: Theme.text
                                font.family: Theme.font; font.pixelSize: Theme.fontSize }
                         Text {
                             text: isConnected ? "Connected"

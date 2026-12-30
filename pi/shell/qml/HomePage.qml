@@ -12,6 +12,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Text {
+                textFormat: Text.PlainText
                 text: glue.connectedPhone ? glue.connectedPhone : "No phone"
                 color: Theme.textDim
                 font.family: Theme.font

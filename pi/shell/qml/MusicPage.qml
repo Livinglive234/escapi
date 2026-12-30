@@ -74,10 +74,12 @@ Rectangle {
                             anchors.left: parent.left; anchors.right: parent.right
                             anchors.leftMargin: 10; anchors.rightMargin: 10
                             Text { width: parent.width; elide: Text.ElideRight
+                                   textFormat: Text.PlainText
                                    text: modelData.title; color: Theme.text
                                    font.family: Theme.font; font.pixelSize: 17 }
                             Text { width: parent.width; elide: Text.ElideRight
                                    visible: modelData.folder !== "" && modelData.folder !== "."
+                                   textFormat: Text.PlainText
                                    text: modelData.folder
                                    color: index === music.current ? Theme.text : Theme.textDim
                                    font.family: Theme.font; font.pixelSize: 13 }
@@ -95,12 +97,15 @@ Rectangle {
                 spacing: 6
 
                 Text { Layout.fillWidth: true; elide: Text.ElideRight
+                       textFormat: Text.PlainText
                        text: music.current >= 0 ? music.title : "Nothing playing"
                        color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontSize + 2 }
                 Text { Layout.fillWidth: true; elide: Text.ElideRight
+                       textFormat: Text.PlainText
                        text: music.artist; visible: text !== ""
                        color: Theme.textDim; font.family: Theme.font; font.pixelSize: 16 }
                 Text { Layout.fillWidth: true; elide: Text.ElideRight
+                       textFormat: Text.PlainText
                        text: music.album; visible: text !== ""
                        color: Theme.textDim; font.family: Theme.font; font.pixelSize: 16 }
 

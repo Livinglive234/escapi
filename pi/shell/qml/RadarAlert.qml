@@ -59,10 +59,12 @@ Window {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 Text {
+                    textFormat: Text.PlainText
                     text: (win.alert.label || "Watched device") + " nearby"
                     color: "white"; font.family: Theme.font; font.pixelSize: 20; font.bold: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: (win.alert.kind === "ble" ? "Bluetooth" : win.alert.kind === "ap" ? "Wi-Fi network" : "Wi-Fi device")
                           + (win.alert.name ? " · " + win.alert.name : "")
                           + " · " + win.alert.rssi + " dBm"
