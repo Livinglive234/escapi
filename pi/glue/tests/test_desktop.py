@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from glue.desktop import Passcode, valid_code, MAX_TRIES
 from glue.state import (
@@ -193,6 +194,7 @@ class PasscodeStore(unittest.TestCase):
         p = load()
         self.assertEqual((p.fails, p.lockouts, p.locked_for(0)), (0, 0, 0))
 
+    @mock.patch("glue.desktop.ITERATIONS", 1000)      # 60 tries: keep the test quick
     def test_lockouts_stop_growing_at_an_hour(self):
         p, now = Passcode(self.path), 0.0
         p.set("4321")
