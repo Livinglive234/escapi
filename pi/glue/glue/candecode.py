@@ -1,6 +1,7 @@
 """MS-CAN frames -> car values. EMPTY until the logs (plan §11, §14): each entry is an ID and a
-function from the 8 data bytes to a `Vehicle.update` dict. Fill in from SavvyCAN sessions:
-doors (open each one in turn), speed (drive at known speeds), locks, RAP / ACM state, volume.
+function from the 8 data bytes to a `Vehicle.update` dict. Until then the door-open warning and the volume from MS-CAN never fire in
+the car (glue says so in its log at start). Fill in from SavvyCAN sessions: doors (open each one
+in turn), speed (drive at known speeds), locks, RAP / ACM state, volume.
 """
 
 from __future__ import annotations

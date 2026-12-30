@@ -1057,7 +1057,9 @@ anything. First test in the car: replay one captured frame and see the display c
 
 - **Listen first:** doors, liftgate, locks, vehicle speed, lights and RAP state are broadcast on
   **MS-CAN**, which the I/O node already reads at the radio connector. Decoded in glue from the
-  node's `can` frames.
+  node's `can` frames. **Not working yet:** `glue/candecode.py` has no decoders until the real
+  frames are logged, so in the car the **door-open warning never fires** and the radio's volume
+  isn't known from MS-CAN. They work in the simulator only, from its fake car.
 - **Like the Maestro, MS-CAN for body data:** the iDatalink Maestro FO1 reads **TPMS, open doors
   and battery voltage from MS-CAN** at the radio connector. **Log its requests** (Kenwood and
   Maestro still installed, I/O node or OBDLink in monitor mode) while its TPMS and gauge screens

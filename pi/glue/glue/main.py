@@ -148,6 +148,8 @@ class Glue:
         self.volume.load(load_json(cfg["volume_store"], {}))
         self.io.listeners.append(self._io_msg)
         self.vehicle = Vehicle()
+        if not candecode.DECODERS:
+            log.warning("no MS-CAN decoders yet: the car's own doors and volume aren't read")
         if isinstance(self._saved_ignored, list):
             self.vehicle.update({"dtc_ignored": self._saved_ignored})
         self._last_car = None
