@@ -146,15 +146,16 @@ class ObdPoller:
         while True:
             try:
                 await self._session()
-            except (OSError, asyncio.TimeoutError) as e:
+            except (OSError, termios.error, asyncio.TimeoutError) as e:
                 log.warning("obd: %s", e)
             await asyncio.sleep(3)
 
     async def _session(self) -> None:
-        fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY)
+        fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         try:
             tty.setraw(fd)
             attrs = termios.tcgetattr(fd)
+            attrs[2] |= termios.CLOCAL | termios.CREAD
             attrs[4] = attrs[5] = termios.B115200
             termios.tcsetattr(fd, termios.TCSANOW, attrs)
             for cmd in INIT:
@@ -190,19 +191,43 @@ class ObdPoller:
             os.close(fd)
 
     async def _ask(self, fd: int, cmd: str, timeout: float = 1.0) -> str:
+        """Send one command and collect its reply, up to the adapter's ">" prompt. `fd` is
+        non-blocking and read from the event loop, so nothing is left reading it after a timeout."""
         loop = asyncio.get_running_loop()
+        try:
+            while os.read(fd, 256):             # a late reply to an earlier command isn't ours
+                pass
+        except BlockingIOError:
+            pass
         os.write(fd, (cmd + "\r").encode())
         buf = b""
-        end = loop.time() + timeout
-        while b">" not in buf:
-            if loop.time() > end:
-                raise asyncio.TimeoutError(f"no answer to {cmd}")
+        done = loop.create_future()
+
+        def readable() -> None:
+            nonlocal buf
+            if done.done():
+                return
             try:
-                chunk = await asyncio.wait_for(loop.run_in_executor(None, os.read, fd, 256),
-                                               timeout=end - loop.time())
-            except asyncio.TimeoutError:
-                raise asyncio.TimeoutError(f"no answer to {cmd}")
+                chunk = os.read(fd, 256)
+            except BlockingIOError:
+                return
+            except OSError as e:
+                done.set_exception(e)
+                return
+            if not chunk:
+                done.set_exception(OSError("adapter disconnected"))
+                return
             buf += chunk
+            if b">" in buf:
+                done.set_result(None)
+
+        loop.add_reader(fd, readable)
+        try:
+            await asyncio.wait_for(done, timeout)
+        except asyncio.TimeoutError:
+            raise asyncio.TimeoutError(f"no answer to {cmd}") from None
+        finally:
+            loop.remove_reader(fd)
         return buf.decode(errors="replace").replace(">", "").strip()
 
 

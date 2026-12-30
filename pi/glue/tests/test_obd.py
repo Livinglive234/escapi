@@ -1,7 +1,10 @@
 import asyncio
 import json
 import os
+import pty
 import tempfile
+import threading
+import tty
 import unittest
 
 from glue import main
@@ -25,6 +28,52 @@ class Ask(unittest.IsolatedAsyncioTestCase):
 
     async def test_serial_adapter_answers_none(self):
         self.assertIsNone(await ObdPoller("/dev/x", lambda v: None, enabled=lambda: True).ask(1, 2, b"\x22"))
+
+
+class SerialAsk(unittest.IsolatedAsyncioTestCase):
+    """ObdPoller._ask against a pseudo-terminal standing in for the adapter."""
+
+    def setUp(self):
+        self.adapter, self.fd = pty.openpty()
+        tty.setraw(self.fd)
+        os.set_blocking(self.fd, False)
+        self.obd = ObdPoller("/dev/x", lambda v: None, enabled=lambda: True)
+
+    def tearDown(self):
+        for fd in (self.adapter, self.fd):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    async def _reply(self, *parts):
+        for p in parts:
+            await asyncio.sleep(0.02)
+            os.write(self.adapter, p)
+
+    async def test_reply_in_pieces(self):
+        t = asyncio.create_task(self._reply(b"410C", b"1AF8\r\r>"))
+        self.assertEqual(await self.obd._ask(self.fd, "010C"), "410C1AF8")
+        await t
+        self.assertEqual(os.read(self.adapter, 64), b"010C\r")
+
+    async def test_timeouts_leave_no_thread_and_no_stale_reply(self):
+        before = threading.active_count()
+        for _ in range(12):                             # more than the default pool on a Pi
+            with self.assertRaises(asyncio.TimeoutError):
+                await self.obd._ask(self.fd, "010C", timeout=0.01)
+        self.assertEqual(threading.active_count(), before)
+        os.write(self.adapter, b"410C1AF8\r>")          # late, for a command given up on
+        await asyncio.sleep(0.02)
+        t = asyncio.create_task(self._reply(b"410D20\r>"))
+        self.assertEqual(await self.obd._ask(self.fd, "010D"), "410D20")
+        await t
+
+    async def test_unplugged_is_an_os_error(self):
+        asyncio.get_running_loop().call_later(0.02, os.close, self.adapter)
+        with self.assertRaises(OSError) as e:
+            await self.obd._ask(self.fd, "010C", timeout=2)
+        self.assertNotIsInstance(e.exception, TimeoutError)
 
 
 class Skipping(unittest.TestCase):
