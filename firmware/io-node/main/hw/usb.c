@@ -103,6 +103,7 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 
 static char s_rx[512];
 static size_t s_rx_len;
+static bool s_rx_drop;             // in an overlong line: ignore it up to its newline
 
 static void on_rx(int itf, cdcacm_event_t *event)
 {
@@ -113,15 +114,18 @@ static void on_rx(int itf, cdcacm_event_t *event)
         for (size_t i = 0; i < n; i++) {
             char c = (char)buf[i];
             if (c == '\n' || c == '\r') {
-                if (s_rx_len) {
+                if (s_rx_len && !s_rx_drop) {
                     s_rx[s_rx_len] = '\0';
                     s_on_line(s_rx);
-                    s_rx_len = 0;
                 }
+                s_rx_len = 0;
+                s_rx_drop = false;
+            } else if (s_rx_drop) {
+                continue;
             } else if (s_rx_len + 1 < sizeof s_rx) {
                 s_rx[s_rx_len++] = c;
             } else {
-                s_rx_len = 0;                     // overlong line: drop it
+                s_rx_drop = true;                 // overlong line: drop all of it
             }
         }
     }
@@ -134,6 +138,7 @@ static void on_line_state(int itf, cdcacm_event_t *event)
     if (dtr != s_up) {
         s_up = dtr;
         s_rx_len = 0;
+        s_rx_drop = false;
         s_on_link(dtr);
     }
 }

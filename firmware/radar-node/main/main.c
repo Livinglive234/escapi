@@ -140,16 +140,24 @@ static void command_task(void *arg)
     (void)arg;
     char line[128];
     size_t n = 0;
+    bool drop = false;                 // in an overlong line: ignore it up to its newline
     for (;;) {
         uint8_t c;
         if (usb_serial_jtag_read_bytes(&c, 1, portMAX_DELAY) != 1)
             continue;
-        if (c != '\n' && n < sizeof line - 1) {
-            line[n++] = (char)c;
+        if (c != '\n') {
+            if (n < sizeof line - 1)
+                line[n++] = (char)c;
+            else
+                drop = true;
             continue;
         }
         line[n] = 0;
         n = 0;
+        if (drop) {
+            drop = false;
+            continue;
+        }
         int ch;
         switch (parse_command(line, &ch)) {
         case CMD_LOCK:
