@@ -164,6 +164,53 @@ class PasscodeStore(unittest.TestCase):
         self.assertFalse(p.check("4321", 101))       # even the right code, while locked
         self.assertTrue(p.check("4321", 100 + p.locked_for(100) + 1))
 
+    def wrong(self, p, now, times=MAX_TRIES):
+        for _ in range(times):
+            self.assertFalse(p.check("0000", now))
+
+    def test_restart_keeps_the_lockout_and_the_count(self):
+        clock = [1000.0]
+        load = lambda now=0.0: Passcode(self.path, now, wall=lambda: clock[0])
+        p = load()
+        p.set("4321")
+        self.wrong(p, 500, MAX_TRIES - 1)
+        p = load()                                    # car off and on: one try left, not five
+        self.wrong(p, 0, 1)
+        self.assertEqual(p.locked_for(0), 60)
+        clock[0] += 20
+        p = load(now=7.0)
+        self.assertAlmostEqual(p.locked_for(7.0), 40)
+        self.assertFalse(p.check("4321", 8.0))
+        clock[0] -= 900                               # the clock went back: 60 s, not 15 minutes
+        self.assertAlmostEqual(load().locked_for(0), 60)
+        clock[0] += 5000                              # long over
+        p = load()
+        self.assertEqual(p.locked_for(0), 0)
+        self.wrong(p, 0)
+        self.assertEqual(p.locked_for(0), 120)        # still doubling
+        self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)
+        self.assertTrue(p.check("4321", 121))         # the right code clears it all
+        p = load()
+        self.assertEqual((p.fails, p.lockouts, p.locked_for(0)), (0, 0, 0))
+
+    def test_lockouts_stop_growing_at_an_hour(self):
+        p, now = Passcode(self.path), 0.0
+        p.set("4321")
+        for _ in range(12):
+            self.wrong(p, now)
+            self.assertLessEqual(p.locked_for(now), 3600)
+            now += 3601
+        self.assertTrue(p.check("4321", now))
+
+    def test_damaged_tries_dont_stop_glue(self):
+        Passcode(self.path).set("4321")
+        with open(self.path) as f:
+            d = json.load(f)
+        for bad in ([1], {"fails": "x"}, {"locked_until": None}):
+            with open(self.path, "w") as f:
+                json.dump({**d, "tries": bad}, f)
+            self.assertTrue(Passcode(self.path).check("4321", 0))
+
 
 class WifiParsing(unittest.TestCase):
     def test_split_terse_escapes(self):

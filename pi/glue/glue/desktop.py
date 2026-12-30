@@ -15,6 +15,7 @@ import logging
 import os
 import secrets
 import signal
+import time
 from typing import Callable, Optional, Sequence
 
 from .store import load_json, save_json
@@ -24,6 +25,7 @@ log = logging.getLogger(__name__)
 ITERATIONS = 200_000
 MAX_TRIES = 5               # wrong codes in a row before a lockout
 LOCKOUT = 60.0              # s, doubled for each lockout in a row
+MAX_LOCKOUT = 3600.0        # and no longer than this: the count outlives a restart
 
 
 def valid_code(code) -> bool:
@@ -35,12 +37,44 @@ def _hash(code: str, salt: bytes, iterations: int) -> bytes:
 
 
 class Passcode:
-    def __init__(self, path: str):
-        self.path = path
+    """The hash, and the wrong tries, so turning the car off and on doesn't clear a lockout.
+    `now` is glue's clock, which starts over with the Pi, so the file has the wall-clock time."""
+
+    def __init__(self, path: str, now: float = 0.0, wall: Callable[[], float] = time.time):
+        self.path, self.wall = path, wall
         self.data = load_json(path, {})
-        self.fails = 0
-        self.lockouts = 0
-        self.locked_until = 0.0
+        try:
+            tries = self.data.get("tries") or {}
+            self.fails = int(tries.get("fails", 0))
+            self.lockouts = int(tries.get("lockouts", 0))
+            until = float(tries.get("locked_until", 0))
+        except (AttributeError, TypeError, ValueError):
+            log.error("desktop passcode: bad tries in %s, starting over", path)
+            self.fails = self.lockouts = 0
+            until = 0.0
+        # Never longer than the lockout itself, if the Pi's clock went back while it was off
+        left = min(until - wall(), self._lockout(self.lockouts - 1))
+        self.locked_until = now + max(0.0, left)
+
+    @staticmethod
+    def _lockout(before: int) -> float:
+        """How long a lockout lasts, after `before` others in a row."""
+        return min(MAX_LOCKOUT, LOCKOUT * 2 ** min(max(before, 0), 10))
+
+    def _save(self) -> None:
+        save_json(self.path, self.data)
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
+
+    def _save_tries(self, locked_for: float = 0.0) -> None:
+        self.data["tries"] = {"fails": self.fails, "lockouts": self.lockouts,
+                              "locked_until": self.wall() + locked_for if locked_for else 0}
+        try:
+            self._save()
+        except OSError as e:
+            log.error("desktop passcode: can't save the wrong tries: %s", e)
 
     @property
     def is_set(self) -> bool:
@@ -55,11 +89,7 @@ class Passcode:
         salt = os.urandom(16)
         self.data = {"salt": salt.hex(), "hash": _hash(code, salt, ITERATIONS).hex(),
                      "iterations": ITERATIONS}
-        save_json(self.path, self.data)
-        try:
-            os.chmod(self.path, 0o600)
-        except OSError:
-            pass
+        self._save()
         self.fails = self.lockouts = 0
 
     def check(self, code: str, now: float) -> bool:
@@ -71,15 +101,18 @@ class Passcode:
             _hash(code, bytes.fromhex(d["salt"]), int(d.get("iterations", ITERATIONS))).hex(),
             d["hash"])
         if ok:
-            self.fails = self.lockouts = 0
+            if self.fails or self.lockouts:
+                self.fails = self.lockouts = 0
+                self._save_tries()
             return True
         self.fails += 1
         if self.fails >= MAX_TRIES:
             self.fails = 0
-            self.locked_until = now + LOCKOUT * (2 ** self.lockouts)
+            self.locked_until = now + self._lockout(self.lockouts)
             self.lockouts += 1
             log.warning("desktop passcode: %d wrong, locked for %.0f s", MAX_TRIES,
                         self.locked_for(now))
+        self._save_tries(self.locked_for(now))
         return False
 
 

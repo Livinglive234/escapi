@@ -140,7 +140,7 @@ class Glue:
         nm = FakeNm(cfg["wifi_fake"]) if cfg["wifi_fake"] else Nmcli(device=cfg["wifi_device"])
         self.wifi = Wifi(nm, lambda **f: self.shell.send("wifi", **f))
         self.shell.on_wifi = lambda msg: self.loop.create_task(self.wifi.action(msg))
-        self.passcode = Passcode(cfg["desktop_store"])
+        self.passcode = Passcode(cfg["desktop_store"], self.now())
         self.desktop = DesktopSession(cfg["desktop_command"], self._desktop_ended)
         self.shell.on_desktop = self._desktop_msg
         self._desktop_status()

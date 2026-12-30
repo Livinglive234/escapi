@@ -187,7 +187,8 @@ dongle's, so this never touches CarPlay.
   moving. A **4-8 digit passcode**
   first, set the first time (entered twice) and changeable in Settings. glue keeps only a
   salted PBKDF2 hash (`/data/glue/desktop.json`, mode 600); 5 wrong tries lock the keypad for
-  60 s, doubling each time. Forgotten: delete that file over SSH.
+  60 s, doubling each time up to an hour; turning the car off and on doesn't reset it.
+  Forgotten: delete that file over SSH.
 - The session is a **nested labwc** (`labwc -C /etc/escapi/desktop`, config in
   `pi/system/desktop/`) in its own window, made fullscreen by EscaPi's labwc. A panel with
   Terminal (Tabby, for SSH with saved hosts and its password vault), Browser (Firefox, for the
