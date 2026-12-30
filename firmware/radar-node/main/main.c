@@ -20,6 +20,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "host/ble_gap.h"
 #include "host/ble_hs.h"
@@ -37,7 +38,8 @@
 static QueueHandle_t q;        // sighting_t from the radio callbacks
 static merge_t merged;
 static uint32_t frames, dropped;
-static uint8_t channel = 1;
+static SemaphoreHandle_t tune;  // held to change `channel` and `locked` (hop timer, command task)
+static volatile uint8_t channel = 1;
 static volatile bool locked;
 static const char *role = "main";
 
@@ -55,7 +57,8 @@ static void on_frame(void *buf, wifi_promiscuous_pkt_type_t type)
     const wifi_promiscuous_pkt_t *p = buf;
     sighting_t s;
     frames++;
-    if (frame_sighting(p->payload, p->rx_ctrl.sig_len, (int8_t)p->rx_ctrl.rssi, channel, &s)
+    if (frame_sighting(p->payload, p->rx_ctrl.sig_len, (int8_t)p->rx_ctrl.rssi,
+                       p->rx_ctrl.channel, &s)   // the channel it was heard on, even mid-hop
         && xQueueSend(q, &s, 0) != pdTRUE)
         dropped++;
 }
@@ -63,10 +66,12 @@ static void on_frame(void *buf, wifi_promiscuous_pkt_type_t type)
 static void hop(void *arg)
 {
     (void)arg;
-    if (locked)
-        return;
-    channel = channel % CHANNELS + 1;
-    esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+    xSemaphoreTake(tune, portMAX_DELAY);
+    if (!locked) {
+        channel = channel % CHANNELS + 1;
+        esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+    }
+    xSemaphoreGive(tune);
 }
 
 static void wifi_start(void)
@@ -161,9 +166,11 @@ static void command_task(void *arg)
         int ch;
         switch (parse_command(line, &ch)) {
         case CMD_LOCK:
+            xSemaphoreTake(tune, portMAX_DELAY);
             locked = true;
             channel = (uint8_t)ch;
             esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+            xSemaphoreGive(tune);
             break;
         case CMD_HOP:
             locked = false;
@@ -223,6 +230,7 @@ void app_main(void)
     vTaskDelay(pdMS_TO_TICKS(5));
     role = gpio_get_level(ROLE_PIN) == 0 ? "hunt" : "main";
     q = xQueueCreate(256, sizeof(sighting_t));
+    tune = xSemaphoreCreateMutex();
     char hello[80];
     int n = snprintf(hello, sizeof hello, "{\"t\":\"hello\",\"fw\":\"radar-node\",\"v\":2,\"role\":\"%s\"}\n", role);
     put(hello, (size_t)n);
